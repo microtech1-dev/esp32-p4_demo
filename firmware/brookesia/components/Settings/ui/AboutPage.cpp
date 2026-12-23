@@ -112,7 +112,7 @@ namespace esp_brookesia::apps
         lv_obj_add_style(text_obj, &style_list_text, 0);
 
         /* Microtech brand row: rounded "M" badge + product name.
-         * The original Waveshare logo bitmap is no longer used. */
+         * The original vendor logo bitmap is no longer used. */
         lv_obj_t *wlan_btn = lv_list_add_btn(list1, nullptr, MICROTECH_BRAND_NAME);
         lv_obj_add_style(wlan_btn, &style_list_btn, 0);
 

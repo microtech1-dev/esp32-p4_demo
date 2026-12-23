@@ -5,7 +5,7 @@
 
 # Video LCD Display
 
-This example is based on the [esp_video](https://github.com/espressif/esp-video-components/tree/master/esp_video) component and demonstrates how to display images from the camera on an LCD screen. The application initializes the Waveshare ESP32-P4 platform BSP display, opens the MIPI-CSI video device, uses PPA scale/rotate/mirror processing, and blits each frame into the LCD frame buffer through the LVGL adapter dummy-draw path.
+This example is based on the [esp_video](https://github.com/espressif/esp-video-components/tree/master/esp_video) component and demonstrates how to display images from the camera on an LCD screen. The application initializes the MGD ESP32-P4 platform BSP display, opens the MIPI-CSI video device, uses PPA scale/rotate/mirror processing, and blits each frame into the LCD frame buffer through the LVGL adapter dummy-draw path.
 
 ## ESP-IDF Required
 

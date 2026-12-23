@@ -3,9 +3,9 @@
 [中文版本](./README_CN.md)
 
 This example demonstrates how to run the ESP-Brookesia Phone UI on the
-Waveshare ESP32-P4 Platform display BSP. It is adapted from Espressif's
+MGD ESP32-P4 Platform display BSP. It is adapted from Espressif's
 ESP-Brookesia phone example for the ESP32-P4 Platform board and the supported
-Waveshare DSI touch displays in this repository.
+MGD DSI touch displays in this repository.
 
 The project uses the ESP-Brookesia and BSP components already included in this
 example directory, starts the BSP display, installs the phone apps from the
@@ -16,7 +16,7 @@ registry, and updates the status-bar clock with an LVGL timer.
 ### Hardware Requirements
 
 * An ESP32-P4 Platform board supported by `waveshare/esp32_p4_platform`.
-* A supported Waveshare DSI touch display selected in the BSP menu.
+* A supported MGD DSI touch display selected in the BSP menu.
 * PSRAM enabled.
 
 ### ESP-IDF Required

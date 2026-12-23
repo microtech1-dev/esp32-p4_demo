@@ -2,26 +2,13 @@
 
 [中文版本](./README_CN.md)
 
-Open-source examples and board bring-up references for Waveshare ESP32-P4
+Open-source examples and board bring-up references for MGD ESP32-P4
 development boards.
 
 This repository collects ESP-IDF and Arduino examples that exercise common
 ESP32-P4 platform features, including GPIO, I2C, Wi-Fi, Ethernet, SD card,
 audio codec, display, LVGL, camera, video streaming, and ESP-Brookesia UI
 workflows.
-
-## Supported Boards
-
-| Board | Product |
-| --- | --- |
-| ESP32-P4-NANO | <a href="https://www.waveshare.com/esp32-p4-nano.htm"><img src="https://www.waveshare.com/media/catalog/product/cache/1/image/800x800/9df78eab33525d08d6e5fb8d27136e95/e/s/esp32-p4-nano-1.jpg" width="150"></a> |
-| ESP32-P4-Module-DEV-KIT | <a href="https://www.waveshare.com/esp32-p4-module-dev-kit.htm"><img src="https://www.waveshare.com/media/catalog/product/cache/1/image/800x800/9df78eab33525d08d6e5fb8d27136e95/e/s/esp32-p4-module-dev-kit-0.jpg" width="150"></a> |
-| ESP32-P4-WIFI6-DEV-KIT | <a href="https://www.waveshare.com/esp32-p4-wifi6-dev-kit.htm"><img src="https://www.waveshare.com/media/catalog/product/cache/1/image/800x800/9df78eab33525d08d6e5fb8d27136e95/e/s/esp32-p4-wifi6-dev-kit-1.jpg" width="150"></a> |
-| ESP32-P4-WIFI6 | <a href="https://www.waveshare.com/esp32-p4-wifi6.htm"><img src="https://www.waveshare.com/media/catalog/product/cache/1/image/800x800/9df78eab33525d08d6e5fb8d27136e95/e/s/esp32-p4-wifi6-1.jpg" width="150"></a> |
-| ESP32-P4-ETH | <a href="https://www.waveshare.com/esp32-p4-eth.htm"><img src="https://www.waveshare.com/media/catalog/product/cache/1/image/800x800/9df78eab33525d08d6e5fb8d27136e95/e/s/esp32-p4-eth-1.jpg" width="150"></a> |
-| ESP32-P4-Pico | <a href="https://www.waveshare.com/esp32-p4-pico.htm"><img src="https://www.waveshare.com/media/catalog/product/cache/1/image/800x800/9df78eab33525d08d6e5fb8d27136e95/e/s/esp32-p4-pico-1.jpg" width="150"></a> |
-| ESP32-P4-WIFI6-POE-ETH | <a href="https://www.waveshare.com/esp32-p4-wifi6-poe-eth.htm"><img src="https://www.waveshare.com/media/catalog/product/cache/1/image/800x800/9df78eab33525d08d6e5fb8d27136e95/e/s/esp32-p4-wifi6-poe-eth-1_2.jpg" width="150"></a> |
-| ESP32-P4-Core-DEV-KIT | <a href="https://www.waveshare.com/product/arduino/boards-kits/esp32-p4/esp32-p4-core-dev-kit.htm"><img src="https://www.waveshare.com/media/catalog/product/cache/1/image/800x800/9df78eab33525d08d6e5fb8d27136e95/e/s/esp32-p4-core-dev-kit-1.jpg" width="150"></a> |
 
 ## Repository Layout
 
@@ -131,7 +118,6 @@ the required peripheral is not available or is not supported by the example.
 
 | No. | Example | ESP32-P4-NANO | ESP32-P4-Module-DEV-KIT | ESP32-P4-WIFI6-DEV-KIT | ESP32-P4-WIFI6 | ESP32-P4-ETH | ESP32-P4-Pico | ESP32-P4-WIFI6-POE-ETH | ESP32-P4-Core-DEV-KIT |
 | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| - | Product page | <a href="https://www.waveshare.com/esp32-p4-nano.htm"><img src="https://www.waveshare.com/media/catalog/product/cache/1/image/800x800/9df78eab33525d08d6e5fb8d27136e95/e/s/esp32-p4-nano-1.jpg" width="120"></a> | <a href="https://www.waveshare.com/esp32-p4-module-dev-kit.htm"><img src="https://www.waveshare.com/media/catalog/product/cache/1/image/800x800/9df78eab33525d08d6e5fb8d27136e95/e/s/esp32-p4-module-dev-kit-0.jpg" width="120"></a> | <a href="https://www.waveshare.com/esp32-p4-wifi6-dev-kit.htm"><img src="https://www.waveshare.com/media/catalog/product/cache/1/image/800x800/9df78eab33525d08d6e5fb8d27136e95/e/s/esp32-p4-wifi6-dev-kit-1.jpg" width="120"></a> | <a href="https://www.waveshare.com/esp32-p4-wifi6.htm"><img src="https://www.waveshare.com/media/catalog/product/cache/1/image/800x800/9df78eab33525d08d6e5fb8d27136e95/e/s/esp32-p4-wifi6-1.jpg" width="120"></a> | <a href="https://www.waveshare.com/esp32-p4-eth.htm"><img src="https://www.waveshare.com/media/catalog/product/cache/1/image/800x800/9df78eab33525d08d6e5fb8d27136e95/e/s/esp32-p4-eth-1.jpg" width="120"></a> | <a href="https://www.waveshare.com/esp32-p4-pico.htm"><img src="https://www.waveshare.com/media/catalog/product/cache/1/image/800x800/9df78eab33525d08d6e5fb8d27136e95/e/s/esp32-p4-pico-1.jpg" width="120"></a> | <a href="https://www.waveshare.com/esp32-p4-wifi6-poe-eth.htm"><img src="https://www.waveshare.com/media/catalog/product/cache/1/image/800x800/9df78eab33525d08d6e5fb8d27136e95/e/s/esp32-p4-wifi6-poe-eth-1_2.jpg" width="120"></a> | <a href="https://www.waveshare.com/product/arduino/boards-kits/esp32-p4/esp32-p4-core-dev-kit.htm"><img src="https://www.waveshare.com/media/catalog/product/cache/1/image/800x800/9df78eab33525d08d6e5fb8d27136e95/e/s/esp32-p4-core-dev-kit-1.jpg" width="120"></a> |
 | 00 | [board_check](examples/esp-idf/00_board_check/) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 01 | [HowToCreateProject](examples/esp-idf/01_HowToCreateProject/) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 02 | [HelloWorld](examples/esp-idf/02_HelloWorld/) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |

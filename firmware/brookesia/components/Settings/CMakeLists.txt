@@ -3,7 +3,7 @@ set(PROJ_SRC ${CMAKE_CURRENT_LIST_DIR})
 file(GLOB_RECURSE PROJ_SRCS_C ${PROJ_SRC}/*.c)
 file(GLOB_RECURSE PROJ_SRCS_CPP ${PROJ_SRC}/*.cpp)
 
-# The Waveshare logo bitmap is no longer used: the About page draws the
+# The vendor logo bitmap is no longer used: the About page draws the
 # "Microtech" brand badge with LVGL objects, so drop the asset from the build.
 list(FILTER PROJ_SRCS_C EXCLUDE REGEX "/assets/logo\\.c$")
 

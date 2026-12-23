@@ -5,8 +5,7 @@
  *
  * ESP32-P4-WIFI6-DEV-KIT-B schematic pin map.
  * Sources:
- *   - Waveshare wiki: https://www.waveshare.com/wiki/ESP32-P4-WIFI6-DEV-KIT
- *   - waveshare/esp32_p4_platform BSP
+ *   - ESP32-P4 platform BSP
  *   - Zephyr board description for this kit
  */
 

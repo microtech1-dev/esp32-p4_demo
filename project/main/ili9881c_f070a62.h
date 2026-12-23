@@ -29,7 +29,7 @@ extern "C" {
         .dpi_clk_src = MIPI_DSI_DPI_CLK_SRC_DEFAULT,         \
         .dpi_clock_freq_mhz = BOARD_LCD_DPI_CLK_MHZ,         \
         .virtual_channel = 0,                                \
-        WAVESHARE_LCD_DPI_CONFIG_COLOR_FORMAT(px_format),    \
+        MGD_LCD_DPI_CONFIG_COLOR_FORMAT(px_format),    \
         .num_fbs = 1,                                        \
         .video_timing = {                                    \
             .h_size = BOARD_LCD_H_RES,                       \
@@ -41,7 +41,7 @@ extern "C" {
             .vsync_back_porch = 12,                          \
             .vsync_front_porch = 20,                         \
         },                                                   \
-        WAVESHARE_LCD_DPI_CONFIG_DMA2D                       \
+        MGD_LCD_DPI_CONFIG_DMA2D                       \
     }
 
 static const ili9881c_lcd_init_cmd_t ili9881c_f070a62_init_cmds[] = {

@@ -2,7 +2,7 @@
 
 [English Version](./README.md)
 
-这个示例演示了如何在 Waveshare ESP32-P4 Platform 显示 BSP 上运行 ESP-Brookesia Phone UI。它基于乐鑫 ESP-Brookesia Phone 示例改造，适配本仓库中的 ESP32-P4 Platform 开发板以及 Waveshare DSI 触摸屏。
+这个示例演示了如何在 MGD ESP32-P4 Platform 显示 BSP 上运行 ESP-Brookesia Phone UI。它基于乐鑫 ESP-Brookesia Phone 示例改造，适配本仓库中的 ESP32-P4 Platform 开发板以及 MGD DSI 触摸屏。
 
 工程使用本示例目录中已经包含的 ESP-Brookesia 和 BSP 组件，启动 BSP 显示，安装注册表中的 Phone 应用，并通过 LVGL 定时器更新状态栏时钟。
 
@@ -11,7 +11,7 @@
 ### 硬件要求
 
 * 一个受 `waveshare/esp32_p4_platform` 支持的 ESP32-P4 Platform 开发板。
-* 一个在 BSP 菜单中选择的 Waveshare DSI 触摸屏。
+* 一个在 BSP 菜单中选择的 MGD DSI 触摸屏。
 * 已启用 PSRAM。
 
 ### ESP-IDF 要求

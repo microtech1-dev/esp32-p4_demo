@@ -1,5 +1,5 @@
 # ESP32-P4-WIFI6-DEV-KIT-B default configuration
-# Matches the Waveshare ESP32-P4 Platform examples (16 MB flash + 32 MB PSRAM).
+# Matches the MGD ESP32-P4 Platform examples (16 MB flash + 32 MB PSRAM).
 
 CONFIG_IDF_TARGET="esp32p4"
 # Stay in DIO. This P4 eco7 ROM boots DIO; switching the bootloader to QIO

@@ -5,7 +5,7 @@
 
 # Video LCD Display
 
-该示例基于 [esp_video](https://github.com/espressif/esp-video-components/tree/master/esp_video) 组件，演示如何把摄像头图像显示到 LCD 屏幕上。应用会初始化 Waveshare ESP32-P4 platform BSP 显示，打开 MIPI-CSI video device，使用 PPA 进行缩放/旋转/镜像处理，并通过 LVGL adapter dummy-draw 路径把每帧 blit 到 LCD frame buffer。
+该示例基于 [esp_video](https://github.com/espressif/esp-video-components/tree/master/esp_video) 组件，演示如何把摄像头图像显示到 LCD 屏幕上。应用会初始化 MGD ESP32-P4 platform BSP 显示，打开 MIPI-CSI video device，使用 PPA 进行缩放/旋转/镜像处理，并通过 LVGL adapter dummy-draw 路径把每帧 blit 到 LCD frame buffer。
 
 ## ESP-IDF 要求
 

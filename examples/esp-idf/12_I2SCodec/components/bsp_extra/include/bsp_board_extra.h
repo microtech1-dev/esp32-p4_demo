@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2026 Waveshare
+ * SPDX-FileCopyrightText: 2026 MGD
  *
  * SPDX-License-Identifier: Apache-2.0
  */

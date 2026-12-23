@@ -6,8 +6,7 @@ Use the channel that best matches your request:
   example path, framework version, logs, and hardware setup.
 - For feature requests or documentation improvements, open a GitHub issue or
   pull request.
-- For order-specific or hardware warranty support, contact Waveshare support:
-  <https://service.waveshare.com>
+- For order-specific or hardware warranty support, contact MGD support.
 - For general ESP-IDF questions, see Espressif documentation and community
   forums.
 
