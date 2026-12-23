@@ -1,0 +1,12 @@
+
+# Name,   Type, SubType, Offset,  Size, Flags
+# Note: if you have increased the bootloader size, make sure to update the offsets to avoid overlap
+# Leave Offset blank so the first data partition starts at PARTITION_TABLE_OFFSET + 0x1000.
+# With CONFIG_PARTITION_TABLE_OFFSET=0x9000 (ESP-IDF 6.x / larger bootloader), a fixed
+# factory offset of 0x110000 overlaps phy_init (ends at 0x111000).
+nvsfactory, data,   nvs,        ,     200K,
+nvs,        data,   nvs,        ,     840K,
+otadata,    data,   ota,        ,     0x2000,
+phy_init,   data,   phy,        ,     0x1000,
+factory,  app,  factory,        ,     9M,
+storage,  data, spiffs,         ,     5M,

@@ -1,0 +1,20 @@
+# 16 MB Flash, DIO, 80 MHz. Do not move these offsets.
+#
+# 烧录地址        大小          内容
+# 0x00002000      24 KB 窗口    bootloader.bin     (bin 约 0x5CF0, 窗口 0x2000-0x7FFF)
+# 0x00008000       4 KB         partition-table.bin (0x1000, CONFIG_PARTITION_TABLE_OFFSET)
+# 0x00009000      24 KB         nvs                 运行时创建, 不必单独烧
+# 0x0000F000       4 KB         phy_init            运行时创建
+# 0x00010000       4 MB         esp32p4_devkit_b.bin  factory
+# 0x00410000       1 MB         storage FAT /firmware  首次挂载格式化
+#
+# esptool --chip esp32p4 write-flash --flash-mode dio --flash-size 16MB --flash-freq 80m \
+#   0x2000  bootloader.bin \
+#   0x8000  partition-table.bin \
+#   0x10000 esp32p4_devkit_b.bin
+#
+# Name,   Type, SubType, Offset,  Size, Flags
+nvs,      data, nvs,     0x9000,  0x6000,
+phy_init, data, phy,     0xf000,  0x1000,
+factory,  app,  factory, 0x10000, 4M,
+storage,  data, fat,     0x410000, 1M,
