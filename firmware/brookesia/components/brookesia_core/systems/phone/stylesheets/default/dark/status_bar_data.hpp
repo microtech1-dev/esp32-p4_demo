@@ -6,7 +6,7 @@
 #pragma once
 
 #include "systems/phone/widgets/status_bar/esp_brookesia_status_bar.hpp"
-#include "systems/phone/assets/esp_brookesia_phone_assets.h"
+#include "systems/phone/stylesheets/status_bar_network_icons.hpp"
 
 namespace esp_brookesia::systems::phone {
 
@@ -30,15 +30,16 @@ constexpr StatusBar::Data STYLESHEET_DEFAULT_DARK_STATUS_BAR_DATA = {
         .text_color = gui::StyleColor::COLOR(0xFFFFFF),
     },
     .area = {
-        // Use one centered area so battery, Wi-Fi, and clock align as a compact group.
-        .num = 1,
+        .num = StatusBar::AREA_NUM_MAX,
         .data = {
-            STYLESHEET_DEFAULT_DARK_STATUS_BAR_AREA_DATA(100, StatusBar::AreaAlign::CENTER),
+            STYLESHEET_DEFAULT_DARK_STATUS_BAR_AREA_DATA(42, StatusBar::AreaAlign::START),
+            STYLESHEET_DEFAULT_DARK_STATUS_BAR_AREA_DATA(16, StatusBar::AreaAlign::CENTER),
+            STYLESHEET_DEFAULT_DARK_STATUS_BAR_AREA_DATA(36, StatusBar::AreaAlign::END),
         },
     },
     .icon_common_size = gui::StyleSize::SQUARE_PERCENT(60),
     .battery = {
-        .area_index = 0,
+        .area_index = StatusBar::AREA_NUM_MAX - 1,
         .icon_data = {
             .icon = {
                 .image_num = 5,
@@ -54,20 +55,12 @@ constexpr StatusBar::Data STYLESHEET_DEFAULT_DARK_STATUS_BAR_DATA = {
     },
     .wifi = {
         .area_index = 0,
-        .icon_data = {
-            .icon = {
-                .image_num = 4,
-                .images = {
-                    gui::StyleImage::IMAGE_RECOLOR_WHITE(&esp_brookesia_image_large_status_bar_wifi_close_36_36),
-                    gui::StyleImage::IMAGE_RECOLOR_WHITE(&esp_brookesia_image_large_status_bar_wifi_level1_36_36),
-                    gui::StyleImage::IMAGE_RECOLOR_WHITE(&esp_brookesia_image_large_status_bar_wifi_level2_36_36),
-                    gui::StyleImage::IMAGE_RECOLOR_WHITE(&esp_brookesia_image_large_status_bar_wifi_level3_36_36),
-                },
-            },
-        },
+        .icon_data = DARK_STATUS_BAR_WIFI,
     },
+    .ethernet = DARK_STATUS_BAR_ETHERNET,
+    .bluetooth = DARK_STATUS_BAR_BLUETOOTH,
     .clock = {
-        .area_index = 0,
+        .area_index = 1,
     },
     .flags = {
         .enable_main_size_min = 1,

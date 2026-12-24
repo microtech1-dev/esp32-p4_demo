@@ -10,7 +10,7 @@ list(FILTER PROJ_SRCS_C EXCLUDE REGEX "/assets/logo\\.c$")
 idf_component_register(
     SRCS  ${PROJ_SRCS_C} ${PROJ_SRCS_CPP}
     INCLUDE_DIRS ${PROJ_SRC}
-    REQUIRES esp32_p4_platform driver esp_wifi esp_wifi_remote esp_hosted lwip bsp_extra
+    REQUIRES esp32_p4_platform driver esp_wifi esp_wifi_remote esp_hosted bt lwip bsp_extra esp_eth esp_driver_gpio ip101
 )
 
 set_source_files_properties(

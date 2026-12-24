@@ -42,9 +42,28 @@ bool StatusBar::begin(lv_obj_t *parent)
     ESP_UTILS_CHECK_FALSE_RETURN(!checkMainInitialized(), false, "Already initialized");
 
     ESP_UTILS_CHECK_FALSE_GOTO(beginMain(parent), err, "Begin main failed");
+    // Flex row order stays Ethernet, Wi-Fi, Bluetooth regardless of link state.
+    if (_data.ethernet.icon.image_num) {
+        ESP_UTILS_CHECK_FALSE_GOTO(addIcon(_data.ethernet, _data.wifi.area_index, ETHERNET_ICON_ID),
+                                   err, "Begin Ethernet failed");
+    }
     ESP_UTILS_CHECK_FALSE_GOTO(beginWifi(), err, "Begin wifi failed");
+    if (_data.bluetooth.icon.image_num) {
+        ESP_UTILS_CHECK_FALSE_GOTO(addIcon(_data.bluetooth, _data.wifi.area_index, BLUETOOTH_ICON_ID),
+                                   err, "Begin Bluetooth failed");
+    }
     ESP_UTILS_CHECK_FALSE_GOTO(beginBattery(), err, "Begin battery failed");
     ESP_UTILS_CHECK_FALSE_GOTO(beginClock(), err, "Begin clock failed");
+    if (_data.bluetooth.icon.image_num) {
+        ESP_UTILS_CHECK_FALSE_GOTO(setBluetoothIconState(BluetoothState::OFF), err, "Set Bluetooth state failed");
+    }
+
+    // Flex positions are final only after the left-hand icons exist. Recheck
+    // them so a third icon is not left hidden from the first layout pass.
+    lv_obj_update_layout(_main_obj.get());
+    for (auto &icon : _id_icon_map) {
+        ESP_UTILS_CHECK_FALSE_GOTO(icon.second->updateByNewData(), err, "Refresh status icon failed");
+    }
 
     ESP_UTILS_CHECK_FALSE_RETURN(_system_context.registerDateUpdateEventCallback(onDataUpdateEventCallback, this), false,
                                  "Register data update event callback failed");
@@ -156,6 +175,16 @@ bool StatusBar::setIconState(int id, int state) const
     return true;
 }
 
+bool StatusBar::setEthernetConnected(bool connected) const
+{
+    return !_data.ethernet.icon.image_num || setIconState(ETHERNET_ICON_ID, connected ? 1 : 0);
+}
+
+bool StatusBar::setBluetoothIconState(BluetoothState state) const
+{
+    return !_data.bluetooth.icon.image_num || setIconState(BLUETOOTH_ICON_ID, static_cast<int>(state));
+}
+
 bool StatusBar::checkVisible(void) const
 {
     ESP_UTILS_CHECK_FALSE_RETURN(checkMainInitialized(), false, "Not initialized");
@@ -257,6 +286,16 @@ bool StatusBar::calibrateData(const gui::StyleSize &screen_size, const base::Dis
         ESP_UTILS_CHECK_FALSE_RETURN(calibrateIconData(data, display, data.wifi.icon_data), false,
                                      "Calibrate wifi icon data failed");
     }
+    if (data.ethernet.icon.image_num) {
+        data.ethernet.size = data.icon_common_size;
+        ESP_UTILS_CHECK_FALSE_RETURN(calibrateIconData(data, display, data.ethernet), false,
+                                     "Calibrate Ethernet icon data failed");
+    }
+    if (data.bluetooth.icon.image_num) {
+        data.bluetooth.size = data.icon_common_size;
+        ESP_UTILS_CHECK_FALSE_RETURN(calibrateIconData(data, display, data.bluetooth), false,
+                                     "Calibrate Bluetooth icon data failed");
+    }
 
     return true;
 }
@@ -307,6 +346,7 @@ bool StatusBar::beginMain(lv_obj_t *parent)
         lv_obj_align(area_objs[i].get(), area_align, 0, 0);
         lv_obj_set_flex_flow(area_objs[i].get(), LV_FLEX_FLOW_ROW);
         lv_obj_clear_flag(area_objs[i].get(), LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_remove_flag(area_objs[i].get(), LV_OBJ_FLAG_OVERFLOW_VISIBLE);
     }
 
     /* Save objects */

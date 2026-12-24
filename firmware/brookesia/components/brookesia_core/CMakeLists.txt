@@ -108,6 +108,11 @@ if(CONFIG_ESP_BROOKESIA_ENABLE_SYSTEMS)
         set(SYSTEM_PHONE_SRC_DIR ${SYSTEM_SRC_DIR}/phone)
         file(GLOB_RECURSE SYSTEM_PHONE_SRCS_C ${SYSTEM_PHONE_SRC_DIR}/*.c)
         file(GLOB_RECURSE SYSTEM_PHONE_SRCS_CPP ${SYSTEM_PHONE_SRC_DIR}/*.cpp)
+        # GLOB is evaluated at configure time. Keep the Bluetooth status glyphs
+        # in the build even when the image file is newer than the last configure.
+        list(APPEND SYSTEM_PHONE_SRCS_C
+             ${SYSTEM_PHONE_SRC_DIR}/assets/images/large/esp_brookesia_image_large_status_bar_bluetooth_36_36.c)
+        list(REMOVE_DUPLICATES SYSTEM_PHONE_SRCS_C)
         list(APPEND SRCS_C ${SYSTEM_PHONE_SRCS_C})
         list(APPEND SRCS_CPP ${SYSTEM_PHONE_SRCS_CPP})
     endif()

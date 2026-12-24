@@ -42,6 +42,8 @@ namespace esp_brookesia::apps
     {
         ESP_UTILS_LOGD("AboutPage Run");
         lv_obj_clean(lv_scr_act());
+        lv_obj_set_scroll_dir(lv_scr_act(), LV_DIR_NONE);
+        lv_obj_scroll_to(lv_scr_act(), 0, 0, LV_ANIM_OFF);
 
         lv_style_init(&style_list);
         lv_style_init(&style_list_btn);
@@ -103,8 +105,6 @@ namespace esp_brookesia::apps
             ESP_UTILS_LOGI("Goback clicked!");
             lv_async_call([](void *param) {
                 (void)param;
-                auto about = AboutPage::requestInstance(true, false);
-                about->close();
                 auto settings = Settings::requestInstance(true, false);
                 settings->run();
             }, nullptr); }, LV_EVENT_CLICKED, nullptr);
@@ -183,7 +183,9 @@ namespace esp_brookesia::apps
         }
         if (list1)
         {
-            lv_obj_del(list1);
+            if (lv_obj_is_valid(list1)) {
+                lv_obj_del(list1);
+            }
             list1 = nullptr;
             lv_style_reset(&style_list);
             lv_style_reset(&style_list_btn);

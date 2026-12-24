@@ -2,7 +2,11 @@
 
 #include "esp_brookesia.hpp"
 #include "lvgl.h"
+#include <atomic>
+#include <mutex>
 #include <vector>
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 #include "esp_mac.h"
 #include <string.h>
 #include "esp_wifi.h"
@@ -37,6 +41,7 @@ public:
     bool run() override;
     bool back() override;
     bool close() override;
+    bool initStation();
 
     void toggleWifiUI(WifiState visible);
 
@@ -47,8 +52,19 @@ private:
         void *self;
     } btn_user_data_t;
 
-    // Default scan list size (max 5 APs)
-    #define DEFAULT_SCAN_LIST_SIZE 5 // 0 ~ 5
+    static constexpr size_t DEFAULT_SCAN_LIST_SIZE = 16;
+    struct AccessPoint {
+        char ssid[33];
+        int8_t rssi;
+        uint8_t channel;
+    };
+    struct StationMessage {
+        enum Kind { Enable, Disable, Scan, Join, Associated, GotIP, Lost } kind;
+        char ssid[33];
+        char password[64];
+        uint8_t channel;
+        uint8_t reason;
+    };
 
     static WlanPage *_instance;
     int wifi_status_icon_state = 0;
@@ -59,7 +75,6 @@ private:
     lv_obj_t *wlan_switch;
     lv_obj_t *wifi_icon;
 
-    lv_obj_t *spinner;
     static lv_obj_t *ta;
     static lv_obj_t *kb;
     
@@ -75,28 +90,28 @@ private:
     lv_style_t style_list_btn;
     lv_style_t style_list_text;
     lv_style_t style_list_btn_pressed;
+    bool styles_ready = false;
 
-    // Wi-Fi state machine and background scan task.
-    TaskHandle_t wifi_TaskHandle;
-    bool wifi_task_running = false;
-    bool page_active = false;
+    // UI and ESP events enqueue requests; only the worker calls the C6.
+    QueueHandle_t messages = nullptr;
+    bool post(const StationMessage &msg);
+    lv_timer_t *ui_timer = nullptr;
+    std::atomic<bool> page_active{false};
+    std::atomic<bool> scan_refresh_pending{false};
+    std::atomic<bool> state_refresh_pending{false};
 
-    bool WIFI_STA_FLAG = false;
-    bool WIFI_AP_FLAG = false;
-
-    WifiState Wifi_state = WIFICLOSE;
-    wifi_ap_record_t ap_info[DEFAULT_SCAN_LIST_SIZE];
+    std::mutex snapshot_lock;
+    AccessPoint scan_results[DEFAULT_SCAN_LIST_SIZE] = {};
+    AccessPoint ap_info[DEFAULT_SCAN_LIST_SIZE] = {}; // LVGL's copy, stable while editing
     uint16_t scanned_ap_count = 0;
-    esp_netif_t *sta_netif = NULL;
-
-    int wifi_index;
-    uint8_t *wifi_ssid;
-    uint8_t *wifi_pwd;
-    uint8_t connection_num = 0;
+    WifiState station_state = WIFICLOSE;
+    char station_ssid[33] = {};
+    int wifi_index = 0;
+    std::atomic<bool> editing{false};
 
     void CreateWifiUI();
+    static void ui_timer_cb(lv_timer_t *timer);
     static void wifi_scan_cb(lv_timer_t * timer);
-    static void wifi_sta_cb(lv_timer_t * timer);
     static void wifi_btn_cb(lv_event_t * e);
 
     static void wifi_task(void *arg);
@@ -105,22 +120,12 @@ private:
     static void wifi_event_handler(void *arg, esp_event_base_t event_base,\
                                 int32_t event_id, void *event_data);
 
-    bool wifi_events_registered = false;                            
-    void start_wifi_events();
-    void stop_wifi_events();
-    
     bool OpenWifi();
     bool CloseWifi();
-    bool ConnWifi();
 
     // Password input and keyboard helpers.
-    static void adjust_content_for_keyboard();
-    static void restore_content_padding();
     static void kb_event_cb(lv_event_t *e);
     static void ta_event_cb(lv_event_t *e);
-    static void connection_event_cb(lv_event_t * e);
-    static void cancel_event_cb(lv_event_t * e);
-    static lv_obj_t* create_labeled_ta(lv_obj_t *parent, const char *label_txt, const char *placeholder);
 
     // NVS keys for page-level settings.
     #define NVS_STORAGE_NAMESPACE           "storage"

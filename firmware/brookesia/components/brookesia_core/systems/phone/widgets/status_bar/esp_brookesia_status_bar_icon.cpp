@@ -56,12 +56,15 @@ bool StatusBarIcon::begin(base::Context &core, lv_obj_t *parent)
     // Main
     lv_obj_add_style(main_obj.get(), core.getDisplay().getCoreContainerStyle(), 0);
     lv_obj_clear_flag(main_obj.get(), LV_OBJ_FLAG_SCROLLABLE);
+    // Keep each glyph inside its own slot so neighboring status icons cannot overlap.
+    lv_obj_remove_flag(main_obj.get(), LV_OBJ_FLAG_OVERFLOW_VISIBLE);
     // Image
     for (auto &image_obj_tmp : image_objs) {
         lv_obj_add_style(image_obj_tmp.get(), core.getDisplay().getCoreContainerStyle(), 0);
         lv_obj_align(image_obj_tmp.get(), LV_ALIGN_CENTER, 0, 0);
-        lv_obj_set_size(image_obj_tmp.get(), LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-        // lv_image_set_size_mode(image_obj_tmp.get(), LV_IMG_SIZE_MODE_REAL);
+        lv_obj_set_size(image_obj_tmp.get(), _data.size.width, _data.size.height);
+        lv_image_set_inner_align(image_obj_tmp.get(), LV_IMAGE_ALIGN_CENTER);
+        lv_obj_remove_flag(image_obj_tmp.get(), LV_OBJ_FLAG_OVERFLOW_VISIBLE);
         lv_obj_add_flag(image_obj_tmp.get(), LV_OBJ_FLAG_HIDDEN);
     }
     lv_obj_clear_flag(image_objs[0].get(), LV_OBJ_FLAG_HIDDEN);
@@ -159,6 +162,8 @@ bool StatusBarIcon::updateByNewData(void)
         img_dsc = (const lv_img_dsc_t *)_data.icon.images[i].resource;
         image_obj = _image_objs[i];
         lv_img_set_src(image_obj.get(), img_dsc);
+        lv_obj_set_size(image_obj.get(), _data.size.width, _data.size.height);
+        lv_image_set_inner_align(image_obj.get(), LV_IMAGE_ALIGN_CENTER);
         lv_obj_set_style_img_recolor(image_obj.get(), lv_color_hex(_data.icon.images[i].recolor.color), 0);
         lv_obj_set_style_img_recolor_opa(image_obj.get(), _data.icon.images[i].recolor.opacity, 0);
         // Calculate the multiple of the size between the target and the image.

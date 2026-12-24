@@ -2,7 +2,7 @@ idf_component_register(
     SRCS "main.cpp"
     INCLUDE_DIRS "."
     REQUIRES esp32_p4_platform esp_hosted bsp_extra nvs_flash esp_partition app_update esp_wifi
-    PRIV_REQUIRES brookesia_core draw Settings MusicPlayer SpecAnalyzer Camera VideoPlayer brookesia_app_calculator)
+    PRIV_REQUIRES brookesia_core draw Settings MusicPlayer SpecAnalyzer Camera VideoPlayer Files brookesia_app_calculator)
 
 target_compile_options(${COMPONENT_LIB} PUBLIC -Wno-missing-field-initializers)
 

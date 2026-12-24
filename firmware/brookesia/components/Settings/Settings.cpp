@@ -10,8 +10,12 @@
 #include "esp_netif.h"
 #include "esp_sntp.h"
 #include "esp_wifi.h"
+#include "NetEth.h"
+#include "ui/BleCentral.hpp"
+#include "nvs.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include <atomic>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
@@ -41,14 +45,26 @@ namespace esp_brookesia::apps
     static constexpr int SETTINGS_ROW_HEIGHT = 88;
     static bool s_time_sync_started = false;
     static bool s_time_synced = false;
+    static std::atomic<bool> s_wifi_connected{false};
+
+    static void apply_china_timezone()
+    {
+        setenv("TZ", "CST-8", 1);
+        tzset();
+    }
 
     static void time_sync_notification_cb(struct timeval *tv)
     {
         (void)tv;
-        setenv("TZ", "CST-8", 1);
-        tzset();
+        apply_china_timezone();
         s_time_synced = true;
-        ESP_UTILS_LOGI("SNTP time synced, timezone CST-8 applied");
+        time_t now = time(nullptr);
+        struct tm timeinfo = {};
+        localtime_r(&now, &timeinfo);
+        ESP_UTILS_LOGI(
+            "SNTP time synced: %04d-%02d-%02d %02d:%02d:%02d CST-8",
+            timeinfo.tm_year + 1900, timeinfo.tm_mon + 1, timeinfo.tm_mday,
+            timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec);
     }
 
     static void start_time_sync_once()
@@ -57,10 +73,13 @@ namespace esp_brookesia::apps
             return;
         }
 
-        // Time sync is started lazily after Wi-Fi obtains an IP address, which avoids
-        // SNTP retries before the network stack is ready.
+        // Started after Wi-Fi or Ethernet has an address, so SNTP is not retried
+        // before the network stack can resolve a server.
+        apply_china_timezone();
         esp_sntp_setoperatingmode(SNTP_OPMODE_POLL);
         esp_sntp_setservername(0, "ntp.aliyun.com");
+        esp_sntp_setservername(1, "cn.pool.ntp.org");
+        esp_sntp_setservername(2, "pool.ntp.org");
         esp_sntp_set_time_sync_notification_cb(time_sync_notification_cb);
         esp_sntp_init();
         s_time_sync_started = true;
@@ -75,7 +94,7 @@ namespace esp_brookesia::apps
             if (netif != nullptr) {
                 return netif;
             }
-            for (netif = esp_netif_next(nullptr); netif != nullptr; netif = esp_netif_next(netif)) {
+            for (netif = esp_netif_next_unsafe(nullptr); netif != nullptr; netif = esp_netif_next_unsafe(netif)) {
                 const char *ifkey = esp_netif_get_ifkey(netif);
                 if (ifkey != nullptr && strcmp(ifkey, "WIFI_STA_DEF") == 0) {
                     return netif;
@@ -102,13 +121,19 @@ namespace esp_brookesia::apps
         return false;
     }
 
-    static void wifi_time_event_handler(void *arg, esp_event_base_t event_base, int32_t event_id, void *event_data)
+    static void network_event_handler(void *arg, esp_event_base_t event_base, int32_t event_id, void *event_data)
     {
         (void)arg;
         (void)event_data;
 
         if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
+            s_wifi_connected = true;
             start_time_sync_once();
+        } else if (event_base == IP_EVENT && event_id == IP_EVENT_ETH_GOT_IP) {
+            start_time_sync_once();
+        } else if ((event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED) ||
+                   (event_base == IP_EVENT && event_id == IP_EVENT_STA_LOST_IP)) {
+            s_wifi_connected = false;
         }
     }
 
@@ -136,6 +161,8 @@ namespace esp_brookesia::apps
     void Settings::create_settings_ui()
     {
         lv_obj_clean(lv_scr_act());
+        lv_obj_set_scroll_dir(lv_scr_act(), LV_DIR_NONE);
+        lv_obj_scroll_to(lv_scr_act(), 0, 0, LV_ANIM_OFF);
         list1 = nullptr;
 
         lv_style_init(&style_list);
@@ -186,7 +213,8 @@ namespace esp_brookesia::apps
         text_obj = lv_list_add_text(list1, "Wireless");
         lv_obj_add_style(text_obj, &style_list_text, 0);
         add_button_with_arrow(&WIFI, "WLAN");
-        // add_button_with_arrow(&BLE, "Bluetooth");
+        add_button_with_arrow(&BLE, "Bluetooth");
+        add_button_with_arrow(LV_SYMBOL_UPLOAD, "Ethernet");
 
         text_obj = lv_list_add_text(list1, "Media");
         lv_obj_add_style(text_obj, &style_list_text, 0);
@@ -202,7 +230,9 @@ namespace esp_brookesia::apps
     {
         if (list1)
         {
-            lv_obj_del(list1);
+            if (lv_obj_is_valid(list1)) {
+                lv_obj_del(list1);
+            }
             list1 = nullptr;
             lv_style_reset(&style_list);
             lv_style_reset(&style_list_btn);
@@ -255,6 +285,14 @@ namespace esp_brookesia::apps
             {
                 lv_async_call(open_page_async_cb, (void *)"WLAN");
             }
+            else if (strcmp(txt, "Bluetooth") == 0)
+            {
+                lv_async_call(open_page_async_cb, (void *)"Bluetooth");
+            }
+            else if (strcmp(txt, "Ethernet") == 0)
+            {
+                lv_async_call(open_page_async_cb, (void *)"Ethernet");
+            }
             else if (strcmp(txt, "Sound") == 0)
             {
                 lv_async_call(open_page_async_cb, (void *)"Sound");
@@ -270,8 +308,38 @@ namespace esp_brookesia::apps
         }
     }
 
+    void Settings::close_active_page()
+    {
+        switch (active_page)
+        {
+        case ActivePage::Wlan:
+            WlanPage::requestInstance(true, false)->close();
+            break;
+        case ActivePage::Bluetooth:
+            BluetoothPage::requestInstance(true, false)->close();
+            break;
+        case ActivePage::Ethernet:
+            EthernetPage::requestInstance(true, false)->close();
+            break;
+        case ActivePage::Sound:
+            SoundPage::requestInstance(true, false)->close();
+            break;
+        case ActivePage::Display:
+            DisplayPage::requestInstance(true, false)->close();
+            break;
+        case ActivePage::About:
+            AboutPage::requestInstance(true, false)->close();
+            break;
+        case ActivePage::None:
+        default:
+            break;
+        }
+        active_page = ActivePage::None;
+    }
+
     void Settings::open_page(const char *page_name)
     {
+        close_active_page();
         destroy_settings_ui();
 
         if (strcmp(page_name, "WLAN") == 0)
@@ -279,6 +347,16 @@ namespace esp_brookesia::apps
             active_page = ActivePage::Wlan;
             auto wlan = WlanPage::requestInstance(true, false);
             wlan->run();
+        }
+        else if (strcmp(page_name, "Bluetooth") == 0)
+        {
+            active_page = ActivePage::Bluetooth;
+            BluetoothPage::requestInstance(true, false)->run();
+        }
+        else if (strcmp(page_name, "Ethernet") == 0)
+        {
+            active_page = ActivePage::Ethernet;
+            EthernetPage::requestInstance(true, false)->run();
         }
         else if (strcmp(page_name, "Sound") == 0)
         {
@@ -335,11 +413,14 @@ namespace esp_brookesia::apps
     bool Settings::run(void)
     {
         ESP_UTILS_LOGD("Run");
-        active_page = ActivePage::None;
-        if (list1 == nullptr)
-        {
-            create_settings_ui();
-        }
+        // Always rebuild. A previous secondary page may have cleaned the screen
+        // while list1 still looked valid, which left Settings blank on return.
+        close_active_page();
+        destroy_settings_ui();
+        create_settings_ui();
+        lv_obj_set_scroll_dir(lv_scr_act(), LV_DIR_NONE);
+        lv_obj_scroll_to(lv_scr_act(), 0, 0, LV_ANIM_OFF);
+        lv_obj_scroll_to(lv_layer_top(), 0, 0, LV_ANIM_OFF);
         return true;
     }
 
@@ -352,25 +433,7 @@ namespace esp_brookesia::apps
     bool Settings::close(void)
     {
         ESP_UTILS_LOGD("Close");
-        switch (active_page)
-        {
-        case ActivePage::Wlan:
-            WlanPage::requestInstance(true, false)->close();
-            break;
-        case ActivePage::Sound:
-            SoundPage::requestInstance(true, false)->close();
-            break;
-        case ActivePage::Display:
-            DisplayPage::requestInstance(true, false)->close();
-            break;
-        case ActivePage::About:
-            AboutPage::requestInstance(true, false)->close();
-            break;
-        case ActivePage::None:
-        default:
-            break;
-        }
-        active_page = ActivePage::None;
+        close_active_page();
         destroy_settings_ui();
         return true;
     }
@@ -378,7 +441,38 @@ namespace esp_brookesia::apps
     bool Settings::init()
     {
         ESP_UTILS_LOGD("Init");
-        initWifi();
+        wireless_mutex = xSemaphoreCreateMutex();
+        if (!wireless_mutex || initNetwork() != ESP_OK) {
+            ESP_UTILS_LOGE("Network init failed, wireless pages will not work");
+            return true;
+        }
+
+        // With WLAN enabled the station worker starts the C6 and restores the
+        // saved network immediately. Otherwise just prewarm the link for BLE.
+        if (!WlanPage::requestInstance(true, false)->initStation() &&
+            xTaskCreatePinnedToCore(wireless_init_task, "wireless_init", 6 * 1024, this, 1, NULL, 0) != pdPASS) {
+            ESP_UTILS_LOGW("Create wireless init task failed, C6 starts on first use");
+        }
+        if (xTaskCreatePinnedToCore([](void *arg) {
+                (void)arg;
+                esp_err_t eth = net_eth_init();
+                ESP_UTILS_LOGI("Ethernet start: %s", esp_err_to_name(eth));
+                vTaskDelete(NULL);
+            }, "eth_init", 6 * 1024, NULL, 1, NULL, 0) != pdPASS) {
+            ESP_UTILS_LOGW("Create Ethernet init task failed");
+        }
+
+        // Restore the Bluetooth switch so the status icon matches NVS before the
+        // Bluetooth page is opened. Scanning still starts only on that page.
+        nvs_handle_t bt_handle;
+        int32_t bt_enabled = 0;
+        if (nvs_open("storage", NVS_READONLY, &bt_handle) == ESP_OK) {
+            nvs_get_i32(bt_handle, "bt_en", &bt_enabled);
+            nvs_close(bt_handle);
+        }
+        if (bt_enabled) {
+            ble::enable();
+        }
 
         return true;
     }
@@ -401,73 +495,133 @@ namespace esp_brookesia::apps
         return true;
     }
 
-    esp_err_t Settings::initWifi()
+    // Local network objects only. No C6 traffic, so this is cheap enough for boot
+    // and lets pages register event handlers before the C6 answers.
+    esp_err_t Settings::initNetwork()
     {
-        static bool netif_initialized = false;
-        static bool event_loop_initialized = false;
-        static bool wifi_initialized = false;
-        static bool time_event_handler_registered = false;
-        static esp_netif_t *sta_netif = nullptr;
-
-        if (!netif_initialized) {
-            esp_err_t ret = esp_netif_init();
-            if (ret != ESP_OK && ret != ESP_ERR_INVALID_STATE) {
-                ESP_UTILS_LOGE("esp_netif_init failed: %s", esp_err_to_name(ret));
-                return ret;
-            }
-            netif_initialized = true;
+        esp_err_t ret = esp_netif_init();
+        if (ret != ESP_OK && ret != ESP_ERR_INVALID_STATE) {
+            ESP_UTILS_LOGE("esp_netif_init failed: %s", esp_err_to_name(ret));
+            return ret;
         }
 
-        if (!event_loop_initialized) {
-            esp_err_t ret = esp_event_loop_create_default();
-            if (ret != ESP_OK && ret != ESP_ERR_INVALID_STATE) {
-                ESP_UTILS_LOGE("esp_event_loop_create_default failed: %s", esp_err_to_name(ret));
-                return ret;
-            }
-            event_loop_initialized = true;
+        ret = esp_event_loop_create_default();
+        if (ret != ESP_OK && ret != ESP_ERR_INVALID_STATE) {
+            ESP_UTILS_LOGE("esp_event_loop_create_default failed: %s", esp_err_to_name(ret));
+            return ret;
         }
 
-        sta_netif = wifi_sta_netif_lookup();
-        if (!sta_netif) {
-            sta_netif = esp_netif_create_default_wifi_sta();
-            sta_netif = wifi_sta_netif_lookup();
-            if (!sta_netif) {
+        if (!wifi_sta_netif_lookup()) {
+            esp_netif_create_default_wifi_sta();
+            if (!wifi_sta_netif_lookup()) {
                 ESP_UTILS_LOGE("Wi-Fi STA netif unavailable");
                 return ESP_FAIL;
             }
         }
 
+        apply_china_timezone();
+        ret = esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &network_event_handler, nullptr);
+        if (ret == ESP_OK) {
+            ret = esp_event_handler_register(IP_EVENT, IP_EVENT_STA_LOST_IP, &network_event_handler, nullptr);
+        }
+        if (ret == ESP_OK) {
+            ret = esp_event_handler_register(IP_EVENT, IP_EVENT_ETH_GOT_IP, &network_event_handler, nullptr);
+        }
+        if (ret == ESP_OK) {
+            ret = esp_event_handler_register(
+                WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, &network_event_handler, nullptr);
+        }
+        if (ret != ESP_OK) {
+            ESP_UTILS_LOGE("Register network event handler failed: %s", esp_err_to_name(ret));
+        }
+        return ret;
+    }
+
+    // Caller holds wireless_mutex.
+    esp_err_t Settings::initWifiLocked()
+    {
+        static bool wifi_initialized = false;
+
         if (!wifi_initialized) {
             wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
             esp_err_t ret = esp_wifi_init(&cfg);
-            if (ret == ESP_ERR_INVALID_STATE) {
-                ret = ESP_OK;
-            }
-            if (ret != ESP_OK) {
+            if (ret != ESP_OK && ret != ESP_ERR_INVALID_STATE) {
                 ESP_UTILS_LOGE("esp_wifi_init failed: %s", esp_err_to_name(ret));
                 return ret;
             }
             wifi_initialized = true;
         }
+        return waitForEsp32c6Coprocessor(8000) ? ESP_OK : ESP_ERR_TIMEOUT;
+    }
 
-        if (!time_event_handler_registered) {
-            esp_err_t ret = esp_event_handler_register(
-                IP_EVENT,
-                IP_EVENT_STA_GOT_IP,
-                &wifi_time_event_handler,
-                nullptr);
-            if (ret != ESP_OK) {
-                ESP_UTILS_LOGE("Register time sync event handler failed: %s", esp_err_to_name(ret));
-                return ret;
+    esp_err_t Settings::ensureWirelessReady()
+    {
+        if (!wireless_mutex) {
+            return ESP_ERR_INVALID_STATE;
+        }
+        xSemaphoreTake(wireless_mutex, portMAX_DELAY);
+        esp_err_t ret = initWifiLocked();
+        xSemaphoreGive(wireless_mutex);
+        return ret;
+    }
+
+    esp_err_t Settings::startWifiStation()
+    {
+        static bool wifi_started = false;
+
+        if (!wireless_mutex) {
+            return ESP_ERR_INVALID_STATE;
+        }
+        xSemaphoreTake(wireless_mutex, portMAX_DELAY);
+        esp_err_t ret = initWifiLocked();
+        if (ret == ESP_OK && !wifi_started) {
+            ret = esp_wifi_set_mode(WIFI_MODE_STA);
+            if (ret == ESP_OK) {
+                ret = esp_wifi_start();
             }
-            time_event_handler_registered = true;
+            if (ret == ESP_OK) {
+                wifi_started = true;
+                ESP_UTILS_LOGI("Wi-Fi station started");
+            } else {
+                ESP_UTILS_LOGE("Start Wi-Fi station failed: %s", esp_err_to_name(ret));
+            }
         }
+        xSemaphoreGive(wireless_mutex);
+        return ret;
+    }
 
-        esp_err_t ret = esp_wifi_set_mode(WIFI_MODE_STA);
-        if (ret != ESP_OK) {
-            ESP_UTILS_LOGW("esp_wifi_set_mode returned: %s", esp_err_to_name(ret));
+    bool Settings::isWifiConnected()
+    {
+        return s_wifi_connected;
+    }
+
+    void Settings::pollTimeSync()
+    {
+        static uint8_t wait_seconds = 0;
+        const bool network_up = s_wifi_connected.load() || net_eth_got_ip();
+        if (!network_up) {
+            wait_seconds = 0;
+            return;
         }
+        start_time_sync_once();
+        if (s_time_synced) {
+            wait_seconds = 0;
+            return;
+        }
+        if (++wait_seconds < 15) {
+            return;
+        }
+        wait_seconds = 0;
+        if (esp_sntp_enabled() && esp_sntp_restart()) {
+            ESP_UTILS_LOGW("SNTP not synchronized, retry now");
+        }
+    }
 
-        return ESP_OK;
+    void Settings::wireless_init_task(void *arg)
+    {
+        Settings *self = static_cast<Settings *>(arg);
+        esp_err_t ret = self->ensureWirelessReady();
+        ESP_UTILS_LOGI("Background C6 bring-up: %s", esp_err_to_name(ret));
+        vTaskDelete(NULL);
     }
 } // namespace esp_brookesia::apps

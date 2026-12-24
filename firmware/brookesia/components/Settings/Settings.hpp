@@ -7,10 +7,15 @@
 
 #include "systems/phone/esp_brookesia_phone_app.hpp"
 #include "lvgl.h"
+#include "esp_err.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "bsp/esp-bsp.h"
 #include "bsp_board_extra.h"
 #include "./ui/AboutPage.hpp"
+#include "./ui/BluetoothPage.hpp"
 #include "./ui/DisplayPage.hpp"
+#include "./ui/EthernetPage.hpp"
 #include "./ui/SoundPage.hpp"
 #include "./ui/WlanPage.hpp"
 
@@ -27,6 +32,14 @@ namespace esp_brookesia::apps
         static Settings *requestInstance(bool use_status_bar = true, bool use_navigation_bar = false);
         /** Wait until the C6 ESP-Hosted link responds (SDIO coprocessor ready). */
         static bool waitForEsp32c6Coprocessor(uint32_t timeout_ms);
+        /** Bring up the C6 link and Wi-Fi driver. Blocks for seconds; never call it on the LVGL thread. */
+        esp_err_t ensureWirelessReady();
+        /** ensureWirelessReady() plus esp_wifi_start(). Same threading rule. */
+        esp_err_t startWifiStation();
+        /** True once the station holds an IP address. Updated by events, safe on any thread. */
+        static bool isWifiConnected();
+        /** Start or retry SNTP once Wi-Fi or Ethernet has an address. Safe to call every second. */
+        static void pollTimeSync();
         ~Settings();
         bool run(void) override;
         i2c_master_bus_handle_t i2c_bus_handle;
@@ -49,6 +62,8 @@ namespace esp_brookesia::apps
         enum class ActivePage {
             None,
             Wlan,
+            Bluetooth,
+            Ethernet,
             Sound,
             Display,
             About,
@@ -59,11 +74,14 @@ namespace esp_brookesia::apps
         void add_button_with_arrow(const void *icon, const char *text);
         void create_settings_ui();
         void destroy_settings_ui();
+        void close_active_page();
         void event_handler(lv_event_t *e);
         void open_page(const char *page_name);
 
-        esp_err_t initWifi();
-        
+        esp_err_t initNetwork();
+        esp_err_t initWifiLocked();
+        static void wireless_init_task(void *arg);
+
     private:
         static Settings *_instance;
         lv_obj_t *list1;
@@ -72,6 +90,7 @@ namespace esp_brookesia::apps
         lv_style_t style_list_text;
         lv_style_t style_list_btn_pressed;
         ActivePage active_page;
+        SemaphoreHandle_t wireless_mutex = nullptr;
     };
 
 } // namespace esp_brookesia::apps

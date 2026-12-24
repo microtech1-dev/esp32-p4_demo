@@ -188,7 +188,9 @@ namespace esp_brookesia::apps
     bool VideoPlayer::init()
     {
         ESP_UTILS_LOGD("Init");
-        if (bsp_sdcard_mount() == ESP_OK)
+        // app_main mounts the card before the panel reset. A second attempt here
+        // would only delay the first UI frame when no card is inserted.
+        if (bsp_sdcard != NULL)
         {
             sd_mounted = true;
             ESP_UTILS_LOGD("SD card mounted successfully");
@@ -196,7 +198,7 @@ namespace esp_brookesia::apps
         else
         {
             sd_mounted = false;
-            ESP_LOGE(ESP_UTILS_LOG_TAG, "Failed to mount SD card");
+            ESP_LOGW(ESP_UTILS_LOG_TAG, "SD card not mounted");
         }
         return true;
     }

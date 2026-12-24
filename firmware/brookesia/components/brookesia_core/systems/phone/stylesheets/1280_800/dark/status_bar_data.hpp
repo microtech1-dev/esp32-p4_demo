@@ -6,7 +6,7 @@
 #pragma once
 
 #include "systems/phone/widgets/status_bar/esp_brookesia_status_bar.hpp"
-#include "systems/phone/assets/esp_brookesia_phone_assets.h"
+#include "systems/phone/stylesheets/status_bar_network_icons.hpp"
 
 namespace esp_brookesia::systems::phone {
 
@@ -15,8 +15,8 @@ constexpr StatusBar::AreaData STYLESHEET_1280_800_DARK_STATUS_BAR_AREA_DATA(int 
     return {
         .size = gui::StyleSize::RECT_PERCENT(w_percent, 100),
         .layout_column_align = align,
-        .layout_column_start_offset = 40,
-        .layout_column_pad = 8,
+        .layout_column_start_offset = align == StatusBar::AreaAlign::START ? 16 : 40,
+        .layout_column_pad = align == StatusBar::AreaAlign::START ? 10 : 8,
     };
 }
 
@@ -30,12 +30,12 @@ constexpr StatusBar::Data STYLESHEET_1280_800_DARK_STATUS_BAR_DATA = {
     .area = {
         .num = StatusBar::AREA_NUM_MAX,
         .data = {
-            STYLESHEET_1280_800_DARK_STATUS_BAR_AREA_DATA(33, StatusBar::AreaAlign::START),
-            STYLESHEET_1280_800_DARK_STATUS_BAR_AREA_DATA(34, StatusBar::AreaAlign::CENTER),
+            STYLESHEET_1280_800_DARK_STATUS_BAR_AREA_DATA(40, StatusBar::AreaAlign::START),
+            STYLESHEET_1280_800_DARK_STATUS_BAR_AREA_DATA(20, StatusBar::AreaAlign::CENTER),
             STYLESHEET_1280_800_DARK_STATUS_BAR_AREA_DATA(33, StatusBar::AreaAlign::END),
         },
     },
-    .icon_common_size = gui::StyleSize::SQUARE(28),
+    .icon_common_size = gui::StyleSize::SQUARE(36),
     .battery = {
         .area_index = StatusBar::AREA_NUM_MAX - 1,
         .icon_data = {
@@ -52,19 +52,11 @@ constexpr StatusBar::Data STYLESHEET_1280_800_DARK_STATUS_BAR_DATA = {
         },
     },
     .wifi = {
-        .area_index = StatusBar::AREA_NUM_MAX - 1,
-        .icon_data = {
-            .icon = {
-                .image_num = 4,
-                .images = {
-                    gui::StyleImage::IMAGE_RECOLOR_WHITE(&esp_brookesia_image_large_status_bar_wifi_close_36_36),
-                    gui::StyleImage::IMAGE_RECOLOR_WHITE(&esp_brookesia_image_large_status_bar_wifi_level1_36_36),
-                    gui::StyleImage::IMAGE_RECOLOR_WHITE(&esp_brookesia_image_large_status_bar_wifi_level2_36_36),
-                    gui::StyleImage::IMAGE_RECOLOR_WHITE(&esp_brookesia_image_large_status_bar_wifi_level3_36_36),
-                },
-            },
-        },
+        .area_index = 0,
+        .icon_data = DARK_STATUS_BAR_WIFI,
     },
+    .ethernet = DARK_STATUS_BAR_ETHERNET,
+    .bluetooth = DARK_STATUS_BAR_BLUETOOTH,
     .clock = {
         .area_index = 1,
     },

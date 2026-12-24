@@ -56,6 +56,9 @@ public:
             uint8_t area_index;
             StatusBarIcon::Data icon_data;
         } wifi;
+        // Optional icons in the Wi-Fi flex row, each with its own fixed slot.
+        StatusBarIcon::Data ethernet;
+        StatusBarIcon::Data bluetooth;
         struct {
             uint8_t area_index;
         } clock;
@@ -88,6 +91,12 @@ public:
         SIGNAL_2,
         SIGNAL_3,
     };
+    enum class BluetoothState {
+        OFF,
+        ENABLED,
+        CONNECTING,
+        CONNECTED,
+    };
 
     StatusBar(base::Context &core, const Data &data, int battery_id, int wifi_id);
     ~StatusBar();
@@ -108,6 +117,8 @@ public:
     // Wifi
     bool setWifiIconState(int state) const;
     bool setWifiIconState(WifiState state) const;
+    bool setEthernetConnected(bool connected) const;
+    bool setBluetoothIconState(BluetoothState state) const;
     // Clock
     bool setClockFormat(ClockFormat format) const;
     bool setClock(int hour, int min, bool is_pm) const;
@@ -165,6 +176,8 @@ private:
     ESP_Brookesia_LvObj_t _battery_label;
     // Wifi
     int _wifi_id = -1;
+    static constexpr int ETHERNET_ICON_ID = -2; // App IDs are non-negative.
+    static constexpr int BLUETOOTH_ICON_ID = -3;
     // Clock
     mutable int _clock_hour = -1;
     mutable int _clock_min = -1;

@@ -15,7 +15,7 @@
 
 #include "esp_ota_ops.h"
 #include "nvs_flash.h"
-#include "esp_wifi.h"
+#include "esp_log.h"
 #include "esp_lcd_panel_ops.h"
 
 #include "bsp_board_extra.h"
@@ -24,8 +24,12 @@
 #include "SpecAnalyzer.hpp"
 #include "MusicPlayer.hpp"
 #include "Settings.hpp"
+#include "ui/BleCentral.hpp"
 #include "Camera.hpp"
 #include "VideoPlayer.hpp"
+#include "Files.hpp"
+#include "UsbMsc.hpp"
+#include "NetEth.h"
 #include "esp_brookesia_app_calculator.hpp"
 #include "systems/phone/stylesheets/800_1280/dark/stylesheet.hpp"
 #include "systems/phone/stylesheets/720_1280/dark/stylesheet.hpp"
@@ -37,10 +41,28 @@ using namespace esp_brookesia::systems::phone;
 
 constexpr bool EXAMPLE_SHOW_MEM_INFO = true;
 
-static bool is_wifi_connected()
+/* SPIFFS and the audio codec are not needed to draw the launcher. They are set
+ * up on core 1 while the panel init on core 0 mostly sits in reset delays. */
+static void storage_audio_init_task(void *arg)
 {
-    wifi_ap_record_t ap_info;
-    return (esp_wifi_sta_get_ap_info(&ap_info) == ESP_OK);
+    (void)arg;
+    esp_err_t ret = bsp_spiffs_mount();
+    if (ret == ESP_OK) {
+        ESP_LOGI(ESP_UTILS_LOG_TAG, "SPIFFS mount successfully");
+    } else {
+        ESP_LOGE(ESP_UTILS_LOG_TAG, "SPIFFS mount failed: %s", esp_err_to_name(ret));
+    }
+
+    ret = bsp_extra_codec_init();
+    if (ret != ESP_OK) {
+        ESP_LOGW(ESP_UTILS_LOG_TAG, "Codec init: %s (audio apps may be limited)", esp_err_to_name(ret));
+    } else if (bsp_extra_codec_ready()) {
+        ret = bsp_extra_codec_volume_set(CODEC_DEFAULT_VOLUME, NULL);
+        if (ret != ESP_OK) {
+            ESP_LOGW(ESP_UTILS_LOG_TAG, "Codec default volume: %s", esp_err_to_name(ret));
+        }
+    }
+    vTaskDelete(NULL);
 }
 
 extern "C" void app_main(void)
@@ -50,8 +72,12 @@ extern "C" void app_main(void)
         ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_FACTORY, NULL
     );
     ESP_UTILS_CHECK_NULL_EXIT(update_partition, "Factory partition not found");
-    ESP_LOGI(ESP_UTILS_LOG_TAG, "Switch to partition factory");
-    ESP_ERROR_CHECK(esp_ota_set_boot_partition(update_partition));
+    /* Setting the boot partition re-verifies the whole image and erases otadata,
+     * so only do it when something else is selected. */
+    if (esp_ota_get_boot_partition() != update_partition) {
+        ESP_LOGI(ESP_UTILS_LOG_TAG, "Switch to partition factory");
+        ESP_ERROR_CHECK(esp_ota_set_boot_partition(update_partition));
+    }
 
     esp_err_t err = nvs_flash_init();
     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
@@ -60,21 +86,25 @@ extern "C" void app_main(void)
     }
     ESP_ERROR_CHECK(err);
 
-    ESP_ERROR_CHECK(bsp_spiffs_mount());
-    ESP_LOGI(ESP_UTILS_LOG_TAG, "SPIFFS mount successfully");
+    /* Power the SD slot before the panel reset. A card inserted at power-on
+     * otherwise drags the SD IO domain and MIPI init never finishes
+     * (same order as project/main/main.c). */
+    {
+        esp_err_t sd_ret = bsp_sdcard_mount();
+        if (sd_ret == ESP_OK) {
+            ESP_LOGI(ESP_UTILS_LOG_TAG, "SD card mounted");
+        } else {
+            ESP_LOGW(ESP_UTILS_LOG_TAG, "SD card not mounted: %s", esp_err_to_name(sd_ret));
+        }
+    }
 
     ESP_ERROR_CHECK(bsp_extra_board_hw_init());
 
-    {
-        esp_err_t codec_ret = bsp_extra_codec_init();
-        if (codec_ret != ESP_OK) {
-            ESP_UTILS_LOGW("Codec init: %s (audio apps may be limited)", esp_err_to_name(codec_ret));
-        } else if (bsp_extra_codec_ready()) {
-            esp_err_t vol_ret = bsp_extra_codec_volume_set(CODEC_DEFAULT_VOLUME, NULL);
-            if (vol_ret != ESP_OK) {
-                ESP_UTILS_LOGW("Codec default volume: %s", esp_err_to_name(vol_ret));
-            }
-        }
+    /* The codec and the touch controller share I2C0. Create the bus here so the
+     * two init paths below cannot race on it. */
+    ESP_ERROR_CHECK(bsp_i2c_init());
+    if (xTaskCreatePinnedToCore(storage_audio_init_task, "boot_storage", 6 * 1024, NULL, 5, NULL, 1) != pdPASS) {
+        ESP_LOGE(ESP_UTILS_LOG_TAG, "Create storage/audio init task failed");
     }
 
     ESP_UTILS_LOGI("Display ESP-Brookesia phone demo");
@@ -100,10 +130,9 @@ extern "C" void app_main(void)
     lv_display_t *disp = bsp_display_start_with_config(&cfg);
     ESP_UTILS_CHECK_NULL_EXIT(disp, "Start display failed");
 
-    /* This kit has no GPIO backlight enable (GPIO27 is USB1P1_D+ and the BL rail
-     * is always powered), so these calls are no-ops. The panel is not blanked
-     * through DBI either: sending DCS commands while the DPI video stream runs
-     * can spin forever on the DSI command FIFO. */
+    /* Keep the backlight (GPIO27, MIPI_LCD_EN) off until the phone UI is drawn,
+     * then turn it on below. The panel is not blanked through DBI: sending DCS
+     * commands while the DPI video stream runs can spin on the DSI command FIFO. */
     bsp_display_backlight_off();
 
     ESP_UTILS_LOGI(
@@ -175,11 +204,14 @@ extern "C" void app_main(void)
         ESP_UTILS_CHECK_FALSE_EXIT(phone->installApp(camera_app), "Start Camera failed");
         auto video_player_app = esp_brookesia::apps::VideoPlayer::requestInstance();
         ESP_UTILS_CHECK_FALSE_EXIT(phone->installApp(video_player_app), "Start VideoPlayer failed");
+        auto files_app = esp_brookesia::apps::Files::requestInstance();
+        ESP_UTILS_CHECK_FALSE_EXIT(phone->installApp(files_app), "Start Files failed");
         auto app6 = esp_brookesia::apps::Settings::requestInstance();
         ESP_UTILS_CHECK_FALSE_EXIT(phone->installApp(app6), "Start Settings failed");
         ESP_UTILS_LOGI("All apps installed, UI ready");
 
         bsp_display_backlight_on();
+        usb_msc_start();
 
         /* Create a timer to update the clock */
         lv_timer_create([](lv_timer_t *t) {
@@ -189,6 +221,7 @@ extern "C" void app_main(void)
 
             ESP_UTILS_CHECK_NULL_EXIT(phone, "Invalid phone");
 
+            esp_brookesia::apps::Settings::pollTimeSync();
             time(&now);
             localtime_r(&now, &timeinfo);
 
@@ -197,15 +230,37 @@ extern "C" void app_main(void)
                 "Refresh status bar failed"
             );
 
-            bool connected = is_wifi_connected();
-            StatusBar::WifiState wifi_state = connected ?
-                StatusBar::WifiState::SIGNAL_3 :
-                StatusBar::WifiState::DISCONNECTED;
-                
-            ESP_UTILS_CHECK_FALSE_EXIT(
-                phone->getDisplay().getStatusBar()->setWifiIconState(wifi_state),
-                "Refresh status bar failed"
-            );
+            // Only read cached states here: no C6 RPC on the LVGL task.
+            const bool eth = net_eth_got_ip();
+            const bool wifi = esp_brookesia::apps::Settings::isWifiConnected();
+            auto bar = phone->getDisplay().getStatusBar();
+            ESP_UTILS_CHECK_FALSE_EXIT(bar->setEthernetConnected(eth), "Refresh Ethernet failed");
+            ESP_UTILS_CHECK_FALSE_EXIT(bar->setWifiIconState(
+                wifi ? StatusBar::WifiState::SIGNAL_3 : StatusBar::WifiState::DISCONNECTED),
+                "Refresh Wi-Fi failed");
+
+            // Connection timeouts must still run after leaving the Bluetooth page.
+            esp_brookesia::apps::ble::poll();
+            const auto ble = esp_brookesia::apps::ble::status();
+            const bool linked = ble.link == esp_brookesia::apps::ble::Link::Connected;
+            using BluetoothState = StatusBar::BluetoothState;
+            BluetoothState bluetooth = BluetoothState::OFF;
+            if (ble.enabled && ble.stack != esp_brookesia::apps::ble::Stack::Failed) {
+                if (linked) {
+                    bluetooth = BluetoothState::CONNECTED;
+                } else if (ble.link == esp_brookesia::apps::ble::Link::Connecting) {
+                    bluetooth = BluetoothState::CONNECTING;
+                } else {
+                    bluetooth = BluetoothState::ENABLED;
+                }
+            }
+            ESP_UTILS_CHECK_FALSE_EXIT(bar->setBluetoothIconState(bluetooth), "Refresh Bluetooth failed");
+            static int previous = -1;
+            const int current = (eth << 2) | (wifi << 1) | linked;
+            if (current != previous) {
+                ESP_LOGI(ESP_UTILS_LOG_TAG, "Links: ETH_IP=%d WIFI_IP=%d BLE_GATT=%d", eth, wifi, linked);
+                previous = current;
+            }
         }, 1000, phone);
     }
 
