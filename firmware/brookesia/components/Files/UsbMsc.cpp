@@ -17,6 +17,7 @@
 #include "usb/msc_host.h"
 #include "usb/msc_host_vfs.h"
 #include "usb/usb_host.h"
+#include "usb/uvc_host.h"
 
 static const char *TAG = "UsbMsc";
 static const char *MOUNT = "/usb0";
@@ -27,6 +28,9 @@ static msc_host_device_handle_t s_device;
 static msc_host_vfs_handle_t s_vfs;
 static bool s_mounted;
 static bool s_present;
+static bool s_uvc_present;
+static uint8_t s_uvc_addr;
+static uint8_t s_uvc_stream;
 static char s_product[40];
 static char s_status[48];
 
@@ -146,6 +150,23 @@ static void msc_cb(const msc_host_event_t *event, void *arg)
     xQueueSend(s_queue, &msg, portMAX_DELAY);
 }
 
+static void uvc_driver_cb(const uvc_host_driver_event_data_t *event, void *arg)
+{
+    (void)arg;
+    if (!event || event->type != UVC_HOST_DRIVER_EVENT_DEVICE_CONNECTED) {
+        return;
+    }
+    xSemaphoreTake(s_mux, portMAX_DELAY);
+    s_uvc_present = true;
+    s_uvc_addr = event->device_connected.dev_addr;
+    s_uvc_stream = event->device_connected.uvc_stream_index;
+    xSemaphoreGive(s_mux);
+    ESP_LOGI(TAG, "USB camera addr=%u stream=%u formats=%u",
+             event->device_connected.dev_addr,
+             event->device_connected.uvc_stream_index,
+             (unsigned)event->device_connected.frame_info_num);
+}
+
 static void usb_lib_task(void *arg)
 {
     (void)arg;
@@ -172,6 +193,18 @@ static void usb_lib_task(void *arg)
         vTaskDelete(NULL);
         return;
     }
+    const uvc_host_driver_config_t uvc = {
+        .driver_task_stack_size = 6144,
+        .driver_task_priority = 14,
+        .xCoreID = 0,
+        .create_background_task = true,
+        .event_cb = uvc_driver_cb,
+        .user_ctx = NULL,
+    };
+    err = uvc_host_install(&uvc);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "uvc_host_install: %s", esp_err_to_name(err));
+    }
     ESP_LOGI(TAG, "USB HS host ready");
 
     int seen = -1;
@@ -193,15 +226,25 @@ static void usb_lib_task(void *arg)
             seen = info.num_devices;
             attach_tick = xTaskGetTickCount();
             retries = 0;
+            if (info.num_devices == 0) {
+                xSemaphoreTake(s_mux, portMAX_DELAY);
+                s_uvc_present = false;
+                s_uvc_addr = 0;
+                s_uvc_stream = 0;
+                xSemaphoreGive(s_mux);
+            }
             ESP_LOGI(TAG, "USB devices=%d clients=%d", info.num_devices, info.num_clients);
         }
 
         usb_dwc_hprt_reg_t port = { .val = USB_DWC_HS.hprt_reg.val };
         bool mounted = usb_msc_mounted();
+        bool camera = usb_uvc_camera_present();
         TickType_t now = xTaskGetTickCount();
         /* A failed first descriptor leaves the port disabled until the
-         * device is replugged. Power-cycling the root port retries it. */
-        bool retry = !root_off && info.num_devices > 0 && !mounted &&
+         * device is replugged. Power-cycling the root port retries it.
+         * A camera enumerates without mounting as a disk, so do not treat
+         * a live UVC device as a failed U-disk. */
+        bool retry = !root_off && info.num_devices > 0 && !mounted && !camera &&
                      retries < 3 && (now - attach_tick) > pdMS_TO_TICKS(2500);
         if (retry) {
             retries++;
@@ -250,8 +293,38 @@ void usb_msc_start(void)
         ESP_LOGE(TAG, "USB MSC alloc failed");
         return;
     }
-    xTaskCreatePinnedToCore(usb_lib_task, "usb_lib", 8192, NULL, 5, NULL, 0);
-    xTaskCreatePinnedToCore(msc_task, "usb_msc", 6144, NULL, 5, NULL, 0);
+    xTaskCreatePinnedToCore(usb_lib_task, "usb_lib", 8192, NULL, 15, NULL, 0);
+    xTaskCreatePinnedToCore(msc_task, "usb_msc", 6144, NULL, 6, NULL, 0);
+}
+
+bool usb_uvc_camera_present(void)
+{
+    if (!s_mux) {
+        return false;
+    }
+    xSemaphoreTake(s_mux, portMAX_DELAY);
+    bool present = s_uvc_present;
+    xSemaphoreGive(s_mux);
+    return present;
+}
+
+bool usb_uvc_camera_info(uint8_t *addr, uint8_t *stream_index)
+{
+    if (!s_mux) {
+        return false;
+    }
+    xSemaphoreTake(s_mux, portMAX_DELAY);
+    bool present = s_uvc_present && s_uvc_addr != 0;
+    if (present) {
+        if (addr) {
+            *addr = s_uvc_addr;
+        }
+        if (stream_index) {
+            *stream_index = s_uvc_stream;
+        }
+    }
+    xSemaphoreGive(s_mux);
+    return present;
 }
 
 bool usb_msc_mounted(void)

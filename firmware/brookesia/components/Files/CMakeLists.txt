@@ -6,7 +6,7 @@ file(GLOB_RECURSE PROJ_SRCS_CPP ${PROJ_SRC}/*.cpp)
 idf_component_register(
     SRCS ${PROJ_SRCS_C} ${PROJ_SRCS_CPP}
     INCLUDE_DIRS ${PROJ_SRC}
-    REQUIRES brookesia_core esp32_p4_platform usb usb_host_msc fatfs
+    REQUIRES brookesia_core esp32_p4_platform usb usb_host_msc usb_host_uvc fatfs
 )
 
 set_source_files_properties(

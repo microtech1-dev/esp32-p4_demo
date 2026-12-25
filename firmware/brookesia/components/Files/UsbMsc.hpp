@@ -2,6 +2,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -11,6 +12,10 @@ extern "C" {
 void usb_msc_start(void);
 
 bool usb_msc_mounted(void);
+/** True after a USB Video Class camera has enumerated on the host. */
+bool usb_uvc_camera_present(void);
+/** USB address and UVC stream index of the enumerated camera. Returns false if none. */
+bool usb_uvc_camera_info(uint8_t *addr, uint8_t *stream_index);
 /** Product name, or empty when no disk is mounted. */
 void usb_msc_product(char *dst, size_t len);
 /** Empty when no disk is present. Otherwise a short status for the Files page. */

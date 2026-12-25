@@ -22,6 +22,9 @@ extern "C" {
  */
 esp_err_t bsp_touch_new(const bsp_display_cfg_t *cfg, esp_lcd_touch_handle_t *ret_touch);
 
+/** Touch handle created by bsp_display_start(), or NULL before the display starts. */
+esp_lcd_touch_handle_t bsp_touch_get_handle(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -18,4 +18,5 @@ dependencies:
         version: "1.4.*"
   espressif/cjson: '*'
   espressif/usb_host_msc: "^1.1.4"
+  espressif/usb_host_uvc: "^2.6.1"
   espressif/ip101: "^1.0.0"

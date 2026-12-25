@@ -1127,6 +1127,11 @@ esp_lcd_panel_handle_t bsp_display_get_panel_handle(void)
     return panel_handle;
 }
 
+esp_lcd_touch_handle_t bsp_touch_get_handle(void)
+{
+    return tp;
+}
+
 #endif // (BSP_CONFIG_NO_GRAPHIC_LIB == 0)
 
 static void usb_lib_task(void *arg)
